@@ -1,11 +1,11 @@
 {
   "name": "raspiaudio.radio",
-  "version": "2026.9.7",
+  "version": "2026.9.8",
   "builds": [
     {
       "chipFamily": "ESP32-S3",
       "ota": {
-         "md5": "e840ac2a067a5402caaafe03928534d3" ,  
+         "md5": "02e1157be0c2033f5fb31faa52f966b2" ,  
          "path": "https://raw.githubusercontent.com/RASPIAUDIO/esphomeRadio/main/update_firmware.bin",
          "offset": 0,
          "summary": "Latest firmware: stable with new features (AEC, improv BLE...)"

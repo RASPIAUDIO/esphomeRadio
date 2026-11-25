@@ -1,13 +1,12 @@
-# Raspiaudio Radio Full AEC + Improv BLE — light UI + sound cues.
-# Release 2026.9.7: HTTPS and non-DMA audio buffers use PSRAM to keep
-# enough internal memory for firmware update checks during music playback.
-# Standalone firmware with user-selected startup and listening recordings.
+# Raspiaudio Radio Full AEC + Improv BLE — light UI + sound cues candidate.
+# Standalone copy of UI2: user-selected startup and listening recordings.
+# The validated radio_full_aec_ble_ui.yaml remains unchanged.
 # Pastel backgrounds, shared event-driven renderer, 16px multi-line voice answers.
 # Only the original Raspiaudio logo bitmap is needed from images/.
 # Based on AEC4 with Left/Right/Both microphone selection.
 # Uses ESPHome's default 8 MiB partition table; no CSV or other YAML is required.
-# Keep images/ and sounds/ beside this file; fonts, wake-word models and the pinned audio
-# backend are downloaded by ESPHome during the first build.
+# Keep components/, images/ and sounds/ beside this file; fonts, wake-word models
+# and the pinned AEC processor are downloaded by ESPHome during the first build.
 # ESPHome 2026.9.0 or newer is required. Task-priority tuning was verified with
 # 2026.9.0; recheck it when upgrading ESPHome's micro_wake_word implementation.
 # Partition layout matches the published Radio firmware (ESPHome 2026.9.0).
@@ -16,11 +15,13 @@
 # Returning those devices to the default layout requires a planned USB migration;
 # back up settings first, as the NVS location changes.
 
-# Keep the existing device identity across firmware updates.
+# Device identity: kept unchanged for the commissioned AEC Radio.
 
 substitutions:
   name: raspiaudio-radio
   friendly_name: Raspiaudio Radio
+
+# Separate build directory; the accepted AEC-only configuration is unchanged.
 
 esphome:
   name: ${name}
@@ -29,7 +30,7 @@ esphome:
   name_add_mac_suffix: false
   project:
     name: raspiaudio.radio
-    version: 2026.9.7
+    version: 2026.9.8
   on_boot:
     - priority: 800
       then:
@@ -99,10 +100,6 @@ esp32:
       # IDF 5.5.5 supports this on S3, but ESPHome 2026.9.0 only sets it on ESP32.
       # use_psram alone otherwise leaves the Bluedroid host in internal RAM.
       CONFIG_BT_ALLOCATION_FROM_SPIRAM_FIRST: y
-      # HTTPS previously failed with MBEDTLS_ERR_SSL_ALLOC_FAILED (-0x7F00).
-      # Use the available external RAM without disabling TLS verification.
-      CONFIG_MBEDTLS_INTERNAL_MEM_ALLOC: n
-      CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC: y
 
 preferences:
   flash_write_interval: 5s
@@ -111,12 +108,17 @@ psram:
   mode: octal
   speed: 80MHz
 
-# Pinned duplex/AEC backend; no legacy ES8388 ESPHome component is required.
+# Same pinned backend, with a local RingBuffer API compatibility fix.
+# Keep components/ with this YAML; see components/README.md.
 
 external_components:
-  - source: github://n-IA-hane/esphome-audio-stack@31b576975cae32379df8a025826e03b58bdd1069
+  - source:
+      type: local
+      path: components
     components:
       - esp_audio_stack
+  - source: github://n-IA-hane/esphome-audio-stack@31b576975cae32379df8a025826e03b58bdd1069
+    components:
       - esp_aec
 
 api:
@@ -135,8 +137,6 @@ wifi:
     password: '12345678'
     
 http_request:
-  verify_ssl: true
-  timeout: 15s
 
 ota:
   - platform: esphome
@@ -147,12 +147,7 @@ update:
   - platform: http_request
     id: update_http_request
     name: Firmware
-    source: https://raw.githubusercontent.com/RASPIAUDIO/esphomeRadio/main/manifest_update.json
-    update_interval: 6h
-    on_update_available:
-      - lambda: |-
-          ESP_LOGI("radio_update", "Update available: %s -> %s (no automatic installation)",
-                   x.current_version.c_str(), x.latest_version.c_str());
+    source: https://raw.githubusercontent.com/RASPIAUDIO/esphomeRadio/main/manifest_update.json   
     
 captive_portal:
 
@@ -2857,10 +2852,6 @@ esp_audio_stack:
   aec_reference: ring_buffer
   aec_reference_buffer_ms: 80
   task_core: 1
-  # Move only the non-DMA processing buffers to PSRAM (~15 KiB internal RAM saved).
-  # Keep I2S DMA, the audio task stack and wake-word stack in their original memory.
-  # This leaves more internal RAM for ESPHome's 8192-byte update-check task.
-  buffers_in_psram: true
   i2s_mclk_pin: GPIO0
   i2s_bclk_pin: GPIO5
   i2s_lrclk_pin: GPIO16
@@ -2879,16 +2870,6 @@ esp_audio_stack:
       address: 16
 
 button:
-  - platform: template
-    name: Check firmware update
-    entity_category: diagnostic
-    on_press:
-      - lambda: |-
-          ESP_LOGI("radio_update", "Check only: internal free=%u largest=%u; PSRAM free=%u",
-                   unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
-                   unsigned(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
-                   unsigned(heap_caps_get_free_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)));
-      - component.update: update_http_request
   - platform: template
     name: Audio Diagnostics
     entity_category: diagnostic

@@ -161,3 +161,13 @@ The separate `radio_full_aec_voice_commands.yaml` overlay adds fixed French and
 English music commands to the complete AEC candidate, without modifying either
 base YAML. It requires the matching Home Assistant package and sentence files.
 See `VOICE_COMMANDS.md` for installation, command meanings and test instructions.
+
+
+
+## Publication après validation
+
+1. Compiler `luxe_full.yaml`.
+2. Copier `.esphome/build/muse-luxe-full/build/firmware.ota.bin` vers
+   `update_firmware.bin`.
+3. Calculer `md5sum update_firmware.bin`.
+4. Reporter la version et le MD5 dans `manifest_update.json`.
